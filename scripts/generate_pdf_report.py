@@ -119,79 +119,73 @@ def create_bar_chart(categories, scores, width=450, height=180):
     return d
 
 
-def generate_report(data, output_path):
-    """Generate a professional marketing PDF report."""
-    doc = SimpleDocTemplate(
-        output_path,
-        pagesize=letter,
-        rightMargin=50,
-        leftMargin=50,
-        topMargin=50,
-        bottomMargin=50
-    )
 
+def get_custom_styles():
+    """Return custom paragraph styles for the report."""
     styles = getSampleStyleSheet()
 
-    # Custom styles
-    title_style = ParagraphStyle(
-        "CustomTitle",
-        parent=styles["Title"],
-        fontSize=28,
-        textColor=COLORS["primary"],
-        spaceAfter=6,
-        fontName="Helvetica-Bold"
-    )
+    return {
+        'title': ParagraphStyle(
+            "CustomTitle",
+            parent=styles["Title"],
+            fontSize=28,
+            textColor=COLORS["primary"],
+            spaceAfter=6,
+            fontName="Helvetica-Bold"
+        ),
+        'subtitle': ParagraphStyle(
+            "CustomSubtitle",
+            parent=styles["Normal"],
+            fontSize=14,
+            textColor=COLORS["text_light"],
+            spaceAfter=20,
+            fontName="Helvetica"
+        ),
+        'heading': ParagraphStyle(
+            "CustomHeading",
+            parent=styles["Heading1"],
+            fontSize=18,
+            textColor=COLORS["primary"],
+            spaceBefore=20,
+            spaceAfter=10,
+            fontName="Helvetica-Bold"
+        ),
+        'subheading': ParagraphStyle(
+            "CustomSubheading",
+            parent=styles["Heading2"],
+            fontSize=14,
+            textColor=COLORS["accent"],
+            spaceBefore=14,
+            spaceAfter=8,
+            fontName="Helvetica-Bold"
+        ),
+        'body': ParagraphStyle(
+            "CustomBody",
+            parent=styles["Normal"],
+            fontSize=10,
+            textColor=COLORS["text"],
+            spaceAfter=6,
+            fontName="Helvetica",
+            leading=14
+        ),
+        'footer': ParagraphStyle(
+            "Footer",
+            parent=styles["Normal"],
+            fontSize=8,
+            textColor=COLORS["text_light"],
+            fontName="Helvetica",
+        )
+    }
 
-    subtitle_style = ParagraphStyle(
-        "CustomSubtitle",
-        parent=styles["Normal"],
-        fontSize=14,
-        textColor=COLORS["text_light"],
-        spaceAfter=20,
-        fontName="Helvetica"
-    )
-
-    heading_style = ParagraphStyle(
-        "CustomHeading",
-        parent=styles["Heading1"],
-        fontSize=18,
-        textColor=COLORS["primary"],
-        spaceBefore=20,
-        spaceAfter=10,
-        fontName="Helvetica-Bold"
-    )
-
-    subheading_style = ParagraphStyle(
-        "CustomSubheading",
-        parent=styles["Heading2"],
-        fontSize=14,
-        textColor=COLORS["accent"],
-        spaceBefore=14,
-        spaceAfter=8,
-        fontName="Helvetica-Bold"
-    )
-
-    body_style = ParagraphStyle(
-        "CustomBody",
-        parent=styles["Normal"],
-        fontSize=10,
-        textColor=COLORS["text"],
-        spaceAfter=6,
-        fontName="Helvetica",
-        leading=14
-    )
-
-    # Build document elements
+def _build_cover_page(data, styles):
     elements = []
-
-    # === COVER PAGE ===
     elements.append(Spacer(1, 1.5 * inch))
-    elements.append(Paragraph("Marketing Audit Report", title_style))
+    elements.append(Paragraph("Marketing Audit Report", styles['title']))
 
     url = data.get("url", "example.com")
     date_str = data.get("date", datetime.now().strftime("%B %d, %Y"))
-    elements.append(Paragraph(f"{url}", subtitle_style))
-    elements.append(Paragraph(f"Generated: {date_str}", subtitle_style))
+    elements.append(Paragraph(f"{url}", styles['subtitle']))
+    elements.append(Paragraph(f"Generated: {date_str}", styles['subtitle']))
     elements.append(Spacer(1, 0.5 * inch))
 
     # Overall score gauge
@@ -201,15 +195,17 @@ def generate_report(data, output_path):
     elements.append(Spacer(1, 0.3 * inch))
 
     grade = "A+" if overall_score >= 90 else "A" if overall_score >= 80 else "B" if overall_score >= 70 else "C" if overall_score >= 60 else "D" if overall_score >= 50 else "F"
-    elements.append(Paragraph(f"Overall Marketing Score: {int(overall_score)}/100 (Grade: {grade})", heading_style))
+    elements.append(Paragraph(f"Overall Marketing Score: {int(overall_score)}/100 (Grade: {grade})", styles['heading']))
 
     exec_summary = data.get("executive_summary", "This report provides a comprehensive analysis of the website's marketing effectiveness across content, conversion, SEO, competitive positioning, brand trust, and growth strategy.")
-    elements.append(Paragraph(exec_summary, body_style))
+    elements.append(Paragraph(exec_summary, styles['body']))
 
     elements.append(PageBreak())
+    return elements
 
-    # === SCORE BREAKDOWN ===
-    elements.append(Paragraph("Score Breakdown", heading_style))
+def _build_score_breakdown(data, styles):
+    elements = []
+    elements.append(Paragraph("Score Breakdown", styles['heading']))
 
     categories = data.get("categories", {})
     cat_names = list(categories.keys()) if categories else [
@@ -247,9 +243,11 @@ def generate_report(data, output_path):
     elements.append(score_table)
 
     elements.append(PageBreak())
+    return elements
 
-    # === KEY FINDINGS ===
-    elements.append(Paragraph("Key Findings", heading_style))
+def _build_key_findings(data, styles):
+    elements = []
+    elements.append(Paragraph("Key Findings", styles['heading']))
 
     findings = data.get("findings", [])
     if not findings:
@@ -266,7 +264,7 @@ def generate_report(data, output_path):
     for f in findings:
         severity = f.get("severity", "Medium")
         finding = f.get("finding", "")
-        findings_data.append([severity, Paragraph(finding, body_style)])
+        findings_data.append([severity, Paragraph(finding, styles['body'])])
 
     findings_table = Table(findings_data, colWidths=[70, 400])
     severity_colors = {
@@ -295,12 +293,14 @@ def generate_report(data, output_path):
     elements.append(findings_table)
 
     elements.append(PageBreak())
+    return elements
 
-    # === ACTION PLAN ===
-    elements.append(Paragraph("Prioritized Action Plan", heading_style))
+def _build_action_plan(data, styles):
+    elements = []
+    elements.append(Paragraph("Prioritized Action Plan", styles['heading']))
 
     # Quick Wins
-    elements.append(Paragraph("Quick Wins (This Week)", subheading_style))
+    elements.append(Paragraph("Quick Wins (This Week)", styles['subheading']))
     quick_wins = data.get("quick_wins", [
         "Rewrite homepage headline to be specific and benefit-driven",
         "Add 3-5 client logos or trust badges above the fold",
@@ -308,12 +308,12 @@ def generate_report(data, output_path):
         "Add meta descriptions to top 5 landing pages",
     ])
     for i, win in enumerate(quick_wins, 1):
-        elements.append(Paragraph(f"{i}. {win}", body_style))
+        elements.append(Paragraph(f"{i}. {win}", styles['body']))
 
     elements.append(Spacer(1, 0.2 * inch))
 
     # Medium-Term
-    elements.append(Paragraph("Medium-Term (1-3 Months)", subheading_style))
+    elements.append(Paragraph("Medium-Term (1-3 Months)", styles['subheading']))
     medium_term = data.get("medium_term", [
         "Build email capture funnel with lead magnet",
         "Create comparison pages for top 3 competitors",
@@ -321,12 +321,12 @@ def generate_report(data, output_path):
         "Implement blog content strategy targeting high-intent keywords",
     ])
     for i, action in enumerate(medium_term, 1):
-        elements.append(Paragraph(f"{i}. {action}", body_style))
+        elements.append(Paragraph(f"{i}. {action}", styles['body']))
 
     elements.append(Spacer(1, 0.2 * inch))
 
     # Strategic
-    elements.append(Paragraph("Strategic (3-6 Months)", subheading_style))
+    elements.append(Paragraph("Strategic (3-6 Months)", styles['subheading']))
     strategic = data.get("strategic", [
         "Launch referral program with incentive structure",
         "Build content authority hub with pillar content",
@@ -334,50 +334,56 @@ def generate_report(data, output_path):
         "Develop pricing optimization based on value metrics",
     ])
     for i, action in enumerate(strategic, 1):
-        elements.append(Paragraph(f"{i}. {action}", body_style))
+        elements.append(Paragraph(f"{i}. {action}", styles['body']))
 
     elements.append(PageBreak())
+    return elements
 
-    # === COMPETITOR SNAPSHOT ===
-    if data.get("competitors"):
-        elements.append(Paragraph("Competitive Landscape", heading_style))
+def _build_competitor_snapshot(data, styles):
+    elements = []
+    if not data.get("competitors"):
+        return elements
 
-        comp_data = [["", data.get("brand_name", "Target")] + [c.get("name", f"Competitor {i+1}") for i, c in enumerate(data["competitors"][:3])]]
-        comp_rows = ["Positioning", "Pricing", "Social Proof", "Content"]
+    elements.append(Paragraph("Competitive Landscape", styles['heading']))
 
-        for row_name in comp_rows:
-            row = [row_name, data.get("brand_name", "Target")]
-            for comp in data["competitors"][:3]:
-                row.append(comp.get(row_name.lower().replace(" ", "_"), "—"))
-            # Ensure consistent columns
-            while len(row) < len(comp_data[0]):
-                row.append("—")
-            comp_data.append(row)
+    comp_data = [["", data.get("brand_name", "Target")] + [c.get("name", f"Competitor {i+1}") for i, c in enumerate(data["competitors"][:3])]]
+    comp_rows = ["Positioning", "Pricing", "Social Proof", "Content"]
 
-        col_count = len(comp_data[0])
-        col_width = 470 / col_count
-        comp_table = Table(comp_data, colWidths=[col_width] * col_count)
-        comp_table.setStyle(TableStyle([
-            ("BACKGROUND", (0, 0), (-1, 0), COLORS["primary"]),
-            ("TEXTCOLOR", (0, 0), (-1, 0), COLORS["white"]),
-            ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
-            ("FONTSIZE", (0, 0), (-1, -1), 8),
-            ("GRID", (0, 0), (-1, -1), 0.5, COLORS["border"]),
-            ("ROWBACKGROUNDS", (0, 1), (-1, -1), [COLORS["white"], COLORS["light_bg"]]),
-            ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
-            ("TOPPADDING", (0, 0), (-1, -1), 5),
-            ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
-            ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
-        ]))
-        elements.append(comp_table)
-        elements.append(PageBreak())
+    for row_name in comp_rows:
+        row = [row_name, data.get("brand_name", "Target")]
+        for comp in data["competitors"][:3]:
+            row.append(comp.get(row_name.lower().replace(" ", "_"), "—"))
+        # Ensure consistent columns
+        while len(row) < len(comp_data[0]):
+            row.append("—")
+        comp_data.append(row)
 
-    # === METHODOLOGY ===
-    elements.append(Paragraph("Methodology", heading_style))
+    col_count = len(comp_data[0])
+    col_width = 470 / col_count
+    comp_table = Table(comp_data, colWidths=[col_width] * col_count)
+    comp_table.setStyle(TableStyle([
+        ("BACKGROUND", (0, 0), (-1, 0), COLORS["primary"]),
+        ("TEXTCOLOR", (0, 0), (-1, 0), COLORS["white"]),
+        ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
+        ("FONTSIZE", (0, 0), (-1, -1), 8),
+        ("GRID", (0, 0), (-1, -1), 0.5, COLORS["border"]),
+        ("ROWBACKGROUNDS", (0, 1), (-1, -1), [COLORS["white"], COLORS["light_bg"]]),
+        ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("FONTNAME", (0, 1), (0, -1), "Helvetica-Bold"),
+    ]))
+    elements.append(comp_table)
+    elements.append(PageBreak())
+    return elements
+
+def _build_methodology(data, styles):
+    elements = []
+    elements.append(Paragraph("Methodology", styles['heading']))
     elements.append(Paragraph(
         "This audit evaluates six key dimensions of marketing effectiveness. "
         "Each category is scored 0-100 based on industry best practices and competitive benchmarks.",
-        body_style
+        styles['body']
     ))
 
     method_data = [
@@ -407,13 +413,34 @@ def generate_report(data, output_path):
     elements.append(Spacer(1, 0.5 * inch))
     elements.append(Paragraph(
         "Generated by AI Marketing Suite for Claude Code",
-        ParagraphStyle("Footer", parent=body_style, fontSize=8, textColor=COLORS["text_light"])
+        styles['footer']
     ))
+    return elements
+
+def generate_report(data, output_path):
+    """Generate a professional marketing PDF report."""
+    doc = SimpleDocTemplate(
+        output_path,
+        pagesize=letter,
+        rightMargin=50,
+        leftMargin=50,
+        topMargin=50,
+        bottomMargin=50
+    )
+
+    styles = get_custom_styles()
+    elements = []
+
+    elements.extend(_build_cover_page(data, styles))
+    elements.extend(_build_score_breakdown(data, styles))
+    elements.extend(_build_key_findings(data, styles))
+    elements.extend(_build_action_plan(data, styles))
+    elements.extend(_build_competitor_snapshot(data, styles))
+    elements.extend(_build_methodology(data, styles))
 
     # Build PDF
     doc.build(elements)
     return output_path
-
 
 def main():
     if len(sys.argv) < 2:
