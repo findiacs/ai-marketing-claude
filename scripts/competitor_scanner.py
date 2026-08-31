@@ -18,6 +18,21 @@ from urllib.parse import urlparse
 class CompetitorPageParser(HTMLParser):
     """Parse competitor page for positioning data."""
 
+    _CTA_WORDS = ["sign up", "get started", "try free", "start", "buy", "subscribe",
+                  "join", "register", "download", "book", "demo", "contact", "pricing"]
+
+    _SOCIAL_PLATFORMS = {"twitter.com": "Twitter/X", "x.com": "Twitter/X",
+                         "facebook.com": "Facebook", "linkedin.com": "LinkedIn",
+                         "instagram.com": "Instagram", "youtube.com": "YouTube",
+                         "tiktok.com": "TikTok", "github.com": "GitHub"}
+
+    _PRICING_PATTERNS = [re.compile(p) for p in [r"\$\d+", r"€\d+", r"£\d+", r"/month", r"/year", r"/mo",
+                                                 r"per month", r"per year", r"annually", r"free plan",
+                                                 r"free tier", r"free trial", r"enterprise"]]
+
+    _TESTIMONIAL_WORDS = ["testimonial", "review", "said about", "what our customers",
+                          "customer stories", "case study", "success story"]
+
     def __init__(self):
         super().__init__()
         self.title = ""
@@ -69,12 +84,8 @@ class CompetitorPageParser(HTMLParser):
             self._current_text = ""
             self._current_href = attrs_dict.get("href", "")
             # Social links
-            social_platforms = {"twitter.com": "Twitter/X", "x.com": "Twitter/X",
-                                "facebook.com": "Facebook", "linkedin.com": "LinkedIn",
-                                "instagram.com": "Instagram", "youtube.com": "YouTube",
-                                "tiktok.com": "TikTok", "github.com": "GitHub"}
             href = attrs_dict.get("href", "")
-            for domain, name in social_platforms.items():
+            for domain, name in self._SOCIAL_PLATFORMS.items():
                 if domain in href:
                     self.social_links.append({"platform": name, "url": href})
         elif tag == "button":
@@ -106,9 +117,7 @@ class CompetitorPageParser(HTMLParser):
         elif tag == "a" and self._in_a:
             self._in_a = False
             text = self._current_text.strip()
-            cta_words = ["sign up", "get started", "try free", "start", "buy", "subscribe",
-                         "join", "register", "download", "book", "demo", "contact", "pricing"]
-            if any(w in text.lower() for w in cta_words):
+            if any(w in text.lower() for w in self._CTA_WORDS):
                 self.ctas.append(text)
         elif tag == "button" and self._in_button:
             self._in_button = False
@@ -123,18 +132,13 @@ class CompetitorPageParser(HTMLParser):
 
         # Detect pricing indicators
         text_lower = data.lower().strip()
-        pricing_patterns = [r"\$\d+", r"€\d+", r"£\d+", r"/month", r"/year", r"/mo",
-                            r"per month", r"per year", r"annually", r"free plan",
-                            r"free tier", r"free trial", r"enterprise"]
-        for pattern in pricing_patterns:
-            if re.search(pattern, text_lower):
+        for pattern in self._PRICING_PATTERNS:
+            if pattern.search(text_lower):
                 self.pricing_indicators.append(data.strip())
                 break
 
         # Detect testimonials
-        testimonial_words = ["testimonial", "review", "said about", "what our customers",
-                             "customer stories", "case study", "success story"]
-        if any(w in text_lower for w in testimonial_words):
+        if any(w in text_lower for w in self._TESTIMONIAL_WORDS):
             self.testimonial_count += 1
 
     def get_results(self):
